@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FBA Cost Analysis Spreadsheet</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom scrollbar for better visibility */
+        .table-container::-webkit-scrollbar {
+            height: 10px;
+        }
+        .table-container::-webkit-scrollbar-thumb {
+            background-color: #6366f1; /* Indigo-500 */
+            border-radius: 5px;
+        }
+        .table-container::-webkit-scrollbar-track {
+            background-color: #e0e7ff; /* Indigo-100 */
+        }
+        th, td {
+            min-width: 120px; /* Ensure cells are wide enough for the data */
+        }
+        /* Style for calculated columns */
+        .calculated {
+            font-weight: 600;
+            background-color: #eff6ff; /* Blue-50 */
+            color: #1e40af; /* Blue-800 */
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen p-4 sm:p-8 font-sans">
+    <div class="max-w-7xl mx-auto">
+        <header class="mb-6">
+            <h1 class="text-3xl font-extrabold text-indigo-700 tracking-tight mb-1">
+                Product Costing Scenarios
+            </h1>
+            <p class="text-gray-500">
+                Landed Cost and Profit Margin analysis for different FBA sourcing options.
+            </p>
+        </header>
+
+        <!-- Table Container for Horizontal Scroll on Small Screens -->
+        <div id="table-container" class="table-container overflow-x-auto shadow-xl rounded-xl border border-indigo-200">
+            <table id="cost-table" class="w-full text-sm text-left text-gray-600 divide-y divide-indigo-200">
+                <thead class="text-xs text-indigo-800 uppercase bg-indigo-100 sticky top-0">
+                    <!-- Table header will be inserted here by JavaScript -->
+                </thead>
+                <tbody class="bg-white divide-y divide-gray-100">
+                    <!-- Table body will be inserted here by JavaScript -->
+                </tbody>
+            </table>
+        </div>
+
+        <footer class="mt-8 text-center text-xs text-gray-400">
+            <p>*Calculated fields (highlighted in blue) are dynamic based on the inputs.</p>
+        </footer>
+    </div>
+
+    <script>
+        // Use a small utility to format numbers as currency (two decimal places)
+        const formatCurrency = (num) => isNaN(num) ? 'N/A' : `$${num.toFixed(2)}`;
+        // Use a small utility to format percentages
+        const formatPercent = (num) => isNaN(num) ? 'N/A' : `${(num * 100).toFixed(2)}%`;
+        
+        // --- 1. INITIAL DATA ---
+        const initialData = [
+            // Row 1: Yutian FOB Low
+            { scenario: "Yutian FOB Low", qty: 708, material: 5.50, packaging: 0.28, inspection: 0.23, image: 0.03, bond: 0.33, shippingTotal: 3000, taxRate: 0.05, fbaFee: 16.73, ppcCost: 0.50, retailPrice: 31.99 },
+            // Row 2: Yutian FOB Med
+            { scenario: "Yutian FOB Med", qty: 1416, material: 5.50, packaging: 0.15, inspection: 0.23, image: 0.03, bond: 0.33, shippingTotal: 1459, taxRate: 0.05, fbaFee: 12.21, ppcCost: 0.50, retailPrice: 39.99 },
+            // Row 3: Yutian FOB High
+            { scenario: "Yutian FOB High", qty: 2124, material: 5.50, packaging: 0.14, inspection: 0.23, image: 0.03, bond: 0.33, shippingTotal: 2768, taxRate: 0.05, fbaFee: 19.43, ppcCost: 0.50, retailPrice: 47.99 },
+            // Row 4: Yutian EXW Low
+            { scenario: "Yutian EXW Low", qty: 708, material: 5.30, packaging: 0.39, inspection: 0.00, image: 0.00, bond: 0.00, shippingTotal: 3000, taxRate: 0.05, fbaFee: 16.73, ppcCost: 0.50, retailPrice: 29.99 },
+            // Row 5: Yutian EXW Med
+            { scenario: "Yutian EXW Med", qty: 1416, material: 5.30, packaging: 0.39, inspection: 0.00, image: 0.00, bond: 0.00, shippingTotal: 2768, taxRate: 0.05, fbaFee: 18.23, ppcCost: 0.50, retailPrice: 39.99 },
+            // Row 6: Yutian EXW High
+            { scenario: "Yutian EXW High", qty: 2124, material: 5.30, packaging: 0.19, inspection: 0.00, image: 0.00, bond: 0.00, shippingTotal: 1500, taxRate: 0.05, fbaFee: 19.43, ppcCost: 0.50, retailPrice: 47.99 },
+            // Row 7: Jiangmen Low
+            { scenario: "Jiangmen Low", qty: 708, material: 5.78, packaging: 0.28, inspection: 0.28, image: 0.00, bond: 0.00, shippingTotal: 3000, taxRate: 0.05, fbaFee: 16.73, ppcCost: 0.50, retailPrice: 29.99 },
+            // Row 8: Jiangmen Med
+            { scenario: "Jiangmen Med", qty: 1416, material: 5.78, packaging: 0.28, inspection: 0.28, image: 0.00, bond: 0.00, shippingTotal: 2768, taxRate: 0.05, fbaFee: 18.23, ppcCost: 0.50, retailPrice: 39.99 },
+            // Row 9: Jiangmen High
+            { scenario: "Jiangmen High", qty: 2124, material: 5.78, packaging: 0.14, inspection: 0.14, image: 0.00, bond: 0.00, shippingTotal: 1500, taxRate: 0.05, fbaFee: 19.43, ppcCost: 0.50, retailPrice: 47.99 },
+        ];
+
+        // --- 2. COLUMN DEFINITION ---
+        const columns = [
+            // Data Columns (Input)
+            { key: 'scenario', header: 'Scenario', format: (v) => v, isCalculated: false, align: 'left' },
+            { key: 'qty', header: 'Qty', format: (v) => v.toLocaleString(), isCalculated: false, align: 'right' },
+            { key: 'material', header: 'Material cost per unit', format: formatCurrency, isCalculated: false, align: 'right' },
+            { key: 'packaging', header: 'Packaging cost per unit', format: formatCurrency, isCalculated: false, align: 'right' },
+            { key: 'inspection', header: 'Inspection cost per unit', format: formatCurrency, isCalculated: false, align: 'right' },
+            { key: 'image', header: 'Image cost per unit', format: formatCurrency, isCalculated: false, align: 'right' },
+            { key: 'bond', header: 'Bond/Plan cost per unit', format: formatCurrency, isCalculated: false, align: 'right' },
+            { key: 'shippingTotal', header: 'Shipping total cost', format: formatCurrency, isCalculated: false, align: 'right' },
+            // Calculated Columns (Output)
+            { key: 'shippingCostUnit', header: 'Shipping cost per unit', format: formatCurrency, isCalculated: true, align: 'right' },
+            // Data Columns (Input)
+            { key: 'taxRate', header: 'Tax rate', format: formatPercent, isCalculated: false, align: 'right' },
+            // Calculated Columns (Output)
+            { key: 'landedCostUnit', header: 'Landed cost per unit', format: formatCurrency, isCalculated: true, align: 'right' },
+            // Data Columns (Input)
+            { key: 'fbaFee', header: 'FBA fee per unit', format: formatCurrency, isCalculated: false, align: 'right' },
+            { key: 'ppcCost', header: 'PPC cost per unit', format: formatCurrency, isCalculated: false, align: 'right' },
+            { key: 'retailPrice', header: 'Retail price', format: formatCurrency, isCalculated: false, align: 'right' },
+            // Calculated Columns (Output)
+            { key: 'totalUnitCost', header: 'Total unit cost', format: formatCurrency, isCalculated: true, align: 'right' },
+            { key: 'netProfitUnit', header: 'Net profit per unit', format: formatCurrency, isCalculated: true, align: 'right' },
+            { key: 'netMargin', header: 'Net margin (%)', format: formatPercent, isCalculated: true, align: 'right' },
+        ];
+
+        // --- 3. CALCULATION LOGIC ---
+        const calculateRow = (row) => {
+            const { qty, material, packaging, inspection, image, bond, shippingTotal, taxRate, fbaFee, ppcCost, retailPrice } = row;
+
+            // I. Shipping cost per unit (I) = H/B
+            const shippingCostUnit = shippingTotal / qty;
+
+            // II. Landed cost per unit (K) = (SUM(C:G) + I) * (1 + J)
+            const sumPreShippingCosts = material + packaging + inspection + image + bond;
+            const landedCostUnit = (sumPreShippingCosts + shippingCostUnit) * (1 + taxRate);
+
+            // III. Total unit cost (O) = K + L + M
+            const totalUnitCost = landedCostUnit + fbaFee + ppcCost;
+
+            // IV. Net profit per unit (P) = N - O
+            const netProfitUnit = retailPrice - totalUnitCost;
+
+            // V. Net margin (%) (Q) = O/N (Implementing the user's explicit formula: Cost Ratio)
+            // Note: Industry standard Net Profit Margin is (N-O)/N. We use O/N as requested.
+            // Let's use the standard definition for "Net Margin" and provide the cost ratio as an internal variable, 
+            // but for the final output, I will strictly follow the user's formula.
+            const costRatio = totalUnitCost / retailPrice;
+            
+            // Sticking to user's formula for the column Q: O/N (Cost Ratio)
+            const netMargin = costRatio; 
+
+            return {
+                ...row,
+                shippingCostUnit: shippingCostUnit,
+                landedCostUnit: landedCostUnit,
+                totalUnitCost: totalUnitCost,
+                netProfitUnit: netProfitUnit,
+                netMargin: netMargin,
+            };
+        };
+
+        // --- 4. RENDER FUNCTION ---
+        const renderTable = () => {
+            const tableHead = document.querySelector('#cost-table thead');
+            const tableBody = document.querySelector('#cost-table tbody');
+
+            // Generate Header
+            const headerRow = columns.map(col => `
+                <th scope="col" class="py-3 px-3 text-${col.align} ${col.isCalculated ? 'text-indigo-900' : ''}">
+                    ${col.header}
+                </th>
+            `).join('');
+            tableHead.innerHTML = `<tr>${headerRow}</tr>`;
+
+            // Calculate and Generate Body Rows
+            const calculatedData = initialData.map(calculateRow);
+            
+            const bodyRows = calculatedData.map(row => {
+                const cells = columns.map(col => {
+                    const value = row[col.key];
+                    let formattedValue = col.format(value);
+                    
+                    // For Net Profit, apply color based on profitability
+                    let extraClass = '';
+                    if (col.key === 'netProfitUnit') {
+                        extraClass = value > 0 ? 'text-green-600' : 'text-red-600';
+                    }
+
+                    return `
+                        <td class="py-3 px-3 text-${col.align} ${col.isCalculated ? 'calculated' : ''} ${extraClass}">
+                            ${formattedValue}
+                        </td>
+                    `;
+                }).join('');
+                return `<tr class="hover:bg-gray-50 transition-colors">${cells}</tr>`;
+            }).join('');
+            
+            tableBody.innerHTML = bodyRows;
+        };
+
+        // --- 5. INITIALIZATION ---
+        window.onload = renderTable;
+    </script>
+</body>
+</html>
